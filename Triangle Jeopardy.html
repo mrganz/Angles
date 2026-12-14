@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Triangle Jeopardy</title>
+<meta name="claude:search" content="A classroom Jeopardy-style quiz game for Grade 5 math on triangles and angles. Teams pick a category and point value on a blue game board, reveal clues with triangle and angle drawings, and the teacher awards or takes away points. Three rounds of different questions, each with a Daily Double and Final Jeopardy with wagers, plus editable team names and a live scoreboard.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0b1a8c;--board:#0a1270;--tile:#1631d6;--tile2:#1d3bef;--gold:#ffcc2e;--ink:#ffffff;--soft:#c9d3ff;--line:#05094a;--good:#2fd47a;--bad:#ff5c5c}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:radial-gradient(120% 80% at 50% 0%,#1730c9,var(--bg) 60%);color:var(--ink);font:600 16px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:10px;min-height:44px;padding:8px 16px;background:#ffffff1f;transition:background .15s,transform .15s}
+button:hover{background:#ffffff33}
+button:focus-visible,input:focus-visible,.tile:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+h1,h2,.val,.cat{font-family:Oswald,Impact,sans-serif;font-weight:700}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:16px max(3vw,16px) 8px}
+header h1{margin:0;font-size:clamp(32px,5vw,48px);line-height:1.05;color:var(--gold);text-shadow:0 3px 0 #000a}
+header p{margin:2px 0 0;color:var(--soft);font-size:15px}
+.ctl{display:flex;flex-wrap:wrap;gap:8px}
+.ctl .final{background:var(--gold);color:#1b1460;font-weight:800}
+.ctl .final:hover{background:#ffe07a}
+.rounds{display:flex;gap:4px;background:#00000040;padding:4px;border-radius:12px}
+.rounds button{background:transparent;font-weight:800}
+.rounds button[aria-pressed=true]{background:#fff;color:#1b1460}
+</style>
+<header>
+  <div>
+    <h1>Triangle Jeopardy</h1>
+    <p>Grade 5 · Triangles and angles review · 3 rounds</p>
+  </div>
+  <div class="rounds" id="rounds" role="group" aria-label="Choose a round"><button type="button" data-round="0">Round 1</button><button type="button" data-round="1">Round 2</button><button type="button" data-round="2">Round 3</button></div>
+  <div class="ctl">
+    <button id="undo" type="button">Undo last score</button>
+    <button id="reset" type="button">New game</button>
+    <button id="finalBtn" class="final" type="button">Final Jeopardy</button>
+  </div>
+</header>
+
+<style>
+main{padding:8px max(3vw,16px) 12px}
+.board{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;background:var(--line);padding:6px;border-radius:14px;box-shadow:0 18px 40px #0008;max-width:1240px;margin:0 auto}
+.cat{background:var(--board);display:grid;place-items:center;text-align:center;padding:10px 6px;min-height:76px;font-size:clamp(14px,1.9vw,22px);line-height:1.1;border-radius:8px;color:#fff;text-transform:none}
+.tile{background:linear-gradient(180deg,var(--tile2),var(--tile));border-radius:8px;min-height:clamp(64px,10vh,96px);display:grid;place-items:center;font-size:clamp(24px,4.2vw,48px);color:var(--gold);text-shadow:0 3px 0 #0009;border:0;padding:0}
+.tile:hover{transform:scale(1.03);background:linear-gradient(180deg,#2a4bff,var(--tile2))}
+.tile.done{background:var(--board);color:transparent;text-shadow:none;cursor:default;transform:none}
+</style>
+<main>
+  <div class="board" id="board" role="grid" aria-label="Game board"></div>
+</main>
+
+<style>
+.teams{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;max-width:1240px;margin:6px auto 0;padding:0 max(3vw,16px) 24px}
+.team{background:var(--board);border:2px solid #ffffff22;border-radius:12px;padding:10px 12px;display:grid;gap:6px}
+.team input{background:transparent;border:0;border-bottom:2px dashed #ffffff40;font-size:17px;font-weight:800;padding:2px 0;width:100%}
+.team .val{font-size:34px;line-height:1;color:var(--gold)}
+.team .val.neg{color:var(--bad)}
+.team .row{display:flex;gap:6px}
+.team .row button{flex:1;min-height:40px;padding:4px;font-size:15px}
+.tbtns{display:flex;gap:8px;align-items:center;justify-content:center;max-width:1240px;margin:0 auto;padding:0 16px 28px;color:var(--soft);font-size:14px;flex-wrap:wrap}
+</style>
+<section class="teams" id="teams" aria-label="Scoreboard"></section>
+<div class="tbtns"><button id="addTeam" type="button">Add a team</button><button id="rmTeam" type="button">Remove a team</button><span>Click a team name to rename it.</span></div>
+
+<style>
+.ov{position:fixed;inset:0;background:#030736e6;display:none;place-items:center;padding:16px;z-index:5}
+.ov.on{display:grid}
+.card{width:min(1000px,100%);max-height:100%;overflow:auto;background:linear-gradient(180deg,#1a36e6,#0e1fa8);border:4px solid var(--gold);border-radius:18px;padding:clamp(18px,3vw,36px);text-align:center;box-shadow:0 30px 80px #000a}
+.card .tag{color:var(--gold);font-family:Oswald,Impact,sans-serif;font-size:clamp(18px,2.4vw,26px);margin:0}
+.card h2{font-family:Nunito,sans-serif;font-weight:800;font-size:clamp(24px,3.6vw,42px);line-height:1.2;margin:10px 0 6px}
+.fig{display:flex;justify-content:center;margin:6px 0}
+.fig svg{width:min(500px,90%);height:auto}
+.ans{display:none;background:#ffffff14;border-radius:12px;padding:12px 16px;margin:14px auto 0;max-width:820px}
+.ans.on{display:block}
+.ans b{display:block;color:var(--gold);font-family:Oswald,Impact,sans-serif;font-size:18px;font-weight:500}
+.ans p{margin:4px 0 0;font-size:clamp(20px,2.8vw,30px);font-weight:800;line-height:1.25}
+.acts{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:18px}
+.acts .big{background:var(--gold);color:#1b1460;font-weight:800;font-size:18px;padding:10px 22px}
+.score{display:none;margin-top:16px}
+.score.on{display:block}
+.score p{margin:0 0 8px;color:var(--soft);font-size:15px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px}
+.tr{display:flex;align-items:center;gap:6px;background:#00000033;border-radius:10px;padding:6px 8px}
+.tr span{flex:1;text-align:left;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tr button{min-height:40px;padding:4px 12px}
+.tr .y{background:#2fd47a33}.tr .y:hover{background:#2fd47a66}
+.tr .n{background:#ff5c5c33}.tr .n:hover{background:#ff5c5c66}
+.tr input{width:90px;background:#ffffff1f;border:0;border-radius:8px;padding:8px;font-size:16px}
+.dd{font-family:Oswald,Impact,sans-serif;font-size:clamp(40px,8vw,88px);color:var(--gold);margin:8px 0;text-shadow:0 4px 0 #0009;line-height:1}
+</style>
+<div class="ov" id="ov" role="dialog" aria-modal="true" aria-labelledby="qtext">
+  <div class="card">
+    <p class="tag" id="qtag"></p>
+    <div id="ddbox"></div>
+    <h2 id="qtext"></h2>
+    <div class="fig" id="qfig"></div>
+    <div class="ans" id="ans"><b>Answer</b><p id="atext"></p></div>
+    <div class="score" id="score"><p id="shint">Who answered? Tap to add or take away points.</p><div class="grid2" id="sbtns"></div></div>
+    <div class="acts">
+      <button class="big" id="reveal" type="button">Show answer</button>
+      <button id="close" type="button">Back to board</button>
+    </div>
+  </div>
+</div>
+
+<script>
+{
+const KEY='tri-jeopardy-v1';
+const C={ink:'#ffffff',line:'#ffcc2e',tick:'#ffffff'};
+
+// ---- figure helpers ----
+function fromSides(a,b,c){ // base c, returns 3 pts
+  const x=(b*b+c*c-a*a)/(2*c), y=Math.sqrt(Math.max(b*b-x*x,0));
+  return [[0,0],[c,0],[x,y]];
+}
+function fromAngles(A,B){ // angle A at left, B at right, base 1
+  const Cc=180-A-B, r=Math.PI/180, b=Math.sin(B*r)/Math.sin(Cc*r);
+  return [[0,0],[1,0],[b*Math.cos(A*r),b*Math.sin(A*r)]];
+}
+function tri(raw,o={}){
+  const W=360,H=230,pad=46;
+  const xs=raw.map(p=>p[0]),ys=raw.map(p=>p[1]);
+  const s=Math.min((W-2*pad)/(Math.max(...xs)-Math.min(...xs)),(H-2*pad)/(Math.max(...ys)-Math.min(...ys)||1));
+  const w=(Math.max(...xs)-Math.min(...xs))*s,h=(Math.max(...ys)-Math.min(...ys))*s;
+  const ox=(W-w)/2-Math.min(...xs)*s, oy=(H+h)/2+Math.min(...ys)*s;
+  const P=raw.map(p=>[ox+p[0]*s,oy-p[1]*s]);
+  const g=[(P[0][0]+P[1][0]+P[2][0])/3,(P[0][1]+P[1][1]+P[2][1])/3];
+  let out=`<polygon points="${P.map(p=>p.join(',')).join(' ')}" fill="#ffffff14" stroke="${C.line}" stroke-width="4" stroke-linejoin="round"/>`;
+  (o.ticks||[]).forEach(([i,j,k])=>{
+    const [a,b]=[P[i],P[j]],d=Math.hypot(b[0]-a[0],b[1]-a[1]),u=[(b[0]-a[0])/d,(b[1]-a[1])/d],n=[-u[1],u[0]],m=[(a[0]+b[0])/2,(a[1]+b[1])/2];
+    for(let t=0;t<k;t++){const off=(t-(k-1)/2)*7,c=[m[0]+u[0]*off,m[1]+u[1]*off];
+      out+=`<line x1="${c[0]-n[0]*9}" y1="${c[1]-n[1]*9}" x2="${c[0]+n[0]*9}" y2="${c[1]+n[1]*9}" stroke="${C.tick}" stroke-width="3" stroke-linecap="round"/>`;}
+  });
+  (o.sides||[]).forEach(([i,j,t])=>{
+    const m=[(P[i][0]+P[j][0])/2,(P[i][1]+P[j][1])/2],v=[m[0]-g[0],m[1]-g[1]],d=Math.hypot(...v)||1;
+    out+=`<text x="${m[0]+v[0]/d*24}" y="${m[1]+v[1]/d*24+6}" fill="${C.ink}" font-size="18" font-weight="800" text-anchor="middle">${t}</text>`;
+  });
+  (o.angles||[]).forEach(([i,t,r=34])=>{
+    const v=P[i],a=P[(i+1)%3],b=P[(i+2)%3];
+    const ua=[(a[0]-v[0]),(a[1]-v[1])],ub=[(b[0]-v[0]),(b[1]-v[1])],na=Math.hypot(...ua),nb=Math.hypot(...ub);
+    const bi=[ua[0]/na+ub[0]/nb,ua[1]/na+ub[1]/nb],nn=Math.hypot(...bi);
+    out+=`<text x="${v[0]+bi[0]/nn*r}" y="${v[1]+bi[1]/nn*r+6}" fill="${C.ink}" font-size="17" font-weight="800" text-anchor="middle">${t}</text>`;
+  });
+  (o.right||[]).forEach(i=>{
+    const v=P[i],a=P[(i+1)%3],b=P[(i+2)%3],s2=14;
+    const ua=[(a[0]-v[0])/Math.hypot(a[0]-v[0],a[1]-v[1]),(a[1]-v[1])/Math.hypot(a[0]-v[0],a[1]-v[1])];
+    const ub=[(b[0]-v[0])/Math.hypot(b[0]-v[0],b[1]-v[1]),(b[1]-v[1])/Math.hypot(b[0]-v[0],b[1]-v[1])];
+    const p1=[v[0]+ua[0]*s2,v[1]+ua[1]*s2],p2=[p1[0]+ub[0]*s2,p1[1]+ub[1]*s2],p3=[v[0]+ub[0]*s2,v[1]+ub[1]*s2];
+    out+=`<polyline points="${p1} ${p2} ${p3}" fill="none" stroke="${C.tick}" stroke-width="2.5"/>`;
+  });
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${o.label||'Triangle'}">${out}</svg>`;
+}
+function ang(deg){
+  const W=360,H=220,v=[deg>90?190:90,180],L=150,r=Math.PI/180;
+  const e=[v[0]+L*Math.cos(deg*r),v[1]-L*Math.sin(deg*r)];
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="An angle"><line x1="${v[0]}" y1="${v[1]}" x2="${v[0]+L}" y2="${v[1]}" stroke="${C.line}" stroke-width="5" stroke-linecap="round"/><line x1="${v[0]}" y1="${v[1]}" x2="${e[0]}" y2="${e[1]}" stroke="${C.line}" stroke-width="5" stroke-linecap="round"/><path d="M${v[0]+34} ${v[1]} A34 34 0 0 0 ${v[0]+34*Math.cos(deg*r)} ${v[1]-34*Math.sin(deg*r)}" fill="none" stroke="#fff" stroke-width="2.5"/><circle cx="${v[0]}" cy="${v[1]}" r="5" fill="#fff"/></svg>`;
+}
+
+// ---- game content ----
+const R1=[
+ {name:'Side by side',q:[
+  ['What do we call a triangle with all three sides equal?','Equilateral'],
+  ['Name this triangle by its sides.','Isosceles (two sides are 5 cm)',()=>tri(fromSides(5,5,3),{sides:[[0,1,'3 cm'],[1,2,'5 cm'],[2,0,'5 cm']]})],
+  ['What do tick marks on the sides of a triangle tell you?','Which sides are equal in length (sides with the same number of ticks match)'],
+  ['Name this triangle by its sides. Look carefully at the tick marks!','Scalene: every side has a different number of ticks, so no sides are equal',()=>tri(fromSides(4,3,6),{ticks:[[0,1,3],[1,2,2],[2,0,1]]})],
+  ['A triangle has sides of 7 cm, 4 cm and 7 cm. Name it by its sides. Which sides match?','Isosceles: the two 7 cm sides are equal']]},
+ {name:'What’s your angle?',q:[
+  ['What do we call an angle that is less than 90°?','Acute angle'],
+  ['What do we call an angle of exactly 90°, and how do we show it on a drawing?','A right angle. We draw a small square in the corner.'],
+  ['Is this angle acute, right, obtuse or straight?','Obtuse (it is more than 90° but less than 180°)',()=>ang(135)],
+  ['An angle measures exactly 180°. It looks like a straight line. What is it called?','A straight angle'],
+  ['Put these in order from smallest to largest: right, straight, acute, obtuse.','Acute, right, obtuse, straight']]},
+ {name:'Protractor pros',q:[
+  ['What tool do we use to measure an angle?','A protractor'],
+  ['What unit do we use to measure angles?','Degrees (°)'],
+  ['Where do you put the centre point of the protractor when you measure an angle?','On the vertex (the corner point where the two arms meet)'],
+  ['Estimate! Is this angle closest to 45°, 90° or 180°?','About 45°',()=>ang(45)],
+  ['A protractor shows 60 on one scale and 120 on the other. The angle is smaller than a right angle. Which measure is correct?','60°, because the angle is acute (less than 90°)']]},
+ {name:'Triangles by angles',q:[
+  ['What do we call a triangle that has one 90° angle?','A right triangle'],
+  ['Name this triangle by its angles.','Acute (all three angles are less than 90°)',()=>tri(fromAngles(60,60),{angles:[[0,'60°'],[1,'60°'],[2,'60°']],label:'Triangle with angles 60, 60, 60'})],
+  ['Name this triangle by its angles.','Obtuse (one angle is greater than 90°)',()=>tri(fromAngles(35,25),{angles:[[0,'35°',44],[1,'25°',52],[2,'120°',26]],label:'Triangle with angles 35, 25, 120'})],
+  ['A triangle has angles of 30°, 60° and 90°. Name it by its angles.','A right triangle'],
+  ['Why can’t a triangle have two obtuse angles?','Two obtuse angles would already add up to more than 180° (a straight line), so the sides could never meet to close the triangle.']]},
+ {name:'Two names & riddles',q:[
+  ['Riddle: I have one square corner and two equal sides. What am I?','A right isosceles triangle'],
+  ['Always, sometimes or never? An equilateral triangle has three 60° angles.','Always'],
+  ['Always, sometimes or never? A right triangle is scalene.','Sometimes (a right triangle can also be isosceles)'],
+  ['Give this triangle two names: one by its sides and one by its angles.','Obtuse isosceles',()=>tri(fromAngles(30,30),{ticks:[[1,2,1],[2,0,1]],angles:[[2,'120°',26]],label:'Isosceles triangle with a 120 degree angle'})],
+  ['Can a triangle be right AND equilateral? Explain.','No. Every angle in an equilateral triangle is 60°, so it can never have a 90° angle.']]}
+];
+const VALS=[100,200,300,400,500];
+const F1={cat:'Word problem',q:'Jordan’s garden bed is a triangle with sides of 3 m, 3 m and 5 m. The angle between the two 3 m sides is about 113°. Give the garden bed two names: one by its sides and one by its angles.',a:'Obtuse isosceles (two equal 3 m sides, and one angle greater than 90°)'};
+
+const R2=[
+ {name:'Side by side',q:[
+  ['How many equal sides does an isosceles triangle have?','Two equal sides'],
+  ['Name this triangle by its sides.','Equilateral (all three sides are 6 cm)',()=>tri(fromSides(6,6,6),{sides:[[0,1,'6 cm'],[1,2,'6 cm'],[2,0,'6 cm']]})],
+  ['Name this triangle by its sides. Look at the tick marks.','Isosceles (two sides have matching tick marks)',()=>tri(fromSides(5,5,4),{ticks:[[1,2,1],[2,0,1]]})],
+  ['A triangle has sides of 8 cm, 5 cm and 6 cm. Name it by its sides.','Scalene (no sides are equal)'],
+  ['All the sides of an equilateral triangle add up to 15 cm. How long is each side?','5 cm (15 ÷ 3 = 5)']]},
+ {name:'What’s your angle?',q:[
+  ['What do we call an angle that is greater than 90° but less than 180°?','Obtuse angle'],
+  ['Is this angle acute, right, obtuse or straight?','Right angle (exactly 90°)',()=>ang(90)],
+  ['Is this angle acute, right, obtuse or straight?','Acute (less than 90°)',()=>ang(30)],
+  ['At 3:00, what kind of angle do the hands of a clock make?','A right angle (90°)'],
+  ['At 6:00, what kind of angle do the hands of a clock make?','A straight angle (180°)']]},
+ {name:'Protractor pros',q:[
+  ['Why does a protractor have two rows of numbers?','So you can measure an angle that opens to the left or to the right'],
+  ['When you measure an angle, where does the 0° line of the protractor go?','Along one arm of the angle, with the centre point on the vertex'],
+  ['Estimate! Is this angle closest to 45°, 90° or 180°?','Closest to 180° (it is about 170°)',()=>ang(170)],
+  ['How many right angles fit together to make a straight angle?','Two (90° + 90° = 180°)'],
+  ['Sam measured an angle that looks obtuse, but he wrote 50°. What mistake did he probably make? What is the real measure?','He read the wrong scale. The angle is really 130°.']]},
+ {name:'Triangles by angles',q:[
+  ['What do we call a triangle where all three angles are less than 90°?','An acute triangle'],
+  ['Name this triangle by its angles.','A right triangle (it has a 90° angle)',()=>tri(fromAngles(45,90),{right:[1],angles:[[0,'45°',44],[2,'45°',44]],label:'Triangle with a right angle'})],
+  ['A triangle has angles of 100°, 40° and 40°. Name it by its angles.','An obtuse triangle'],
+  ['Name this triangle by its angles.','Acute (70°, 50° and 60° are all less than 90°)',()=>tri(fromAngles(70,50),{angles:[[0,'70°'],[1,'50°',40],[2,'60°']],label:'Triangle with angles 70, 50, 60'})],
+  ['How many right angles can a triangle have? Explain.','Only one. Two right angles already make 180°, so the sides could never meet.']]},
+ {name:'Two names & riddles',q:[
+  ['Riddle: All three of my sides are equal. What am I?','An equilateral triangle'],
+  ['Always, sometimes or never? An isosceles triangle is acute.','Sometimes (it can also be right or obtuse)'],
+  ['Always, sometimes or never? An obtuse triangle has a right angle.','Never (it would need more than 180° in total)'],
+  ['Give this triangle two names: one by its sides and one by its angles.','Acute isosceles',()=>tri(fromAngles(70,70),{ticks:[[1,2,1],[2,0,1]],angles:[[0,'70°'],[1,'70°'],[2,'40°',58]],label:'Isosceles triangle with angles 70, 70, 40'})],
+  ['Riddle: None of my sides are equal, and one of my angles is 90°. What are my two names?','Right scalene']]}
+];
+const F2={cat:'Word problem',q:'Maya folds a square piece of paper in half, corner to corner. Give the triangle she makes two names: one by its sides and one by its angles.',a:'Right isosceles (two sides are sides of the square, so they are equal, and the square’s corner is 90°)'};
+const R3=[
+ {name:'Side by side',q:[
+  ['What do we call a triangle with no equal sides?','Scalene'],
+  ['Name this triangle by its sides.','Isosceles (two sides are 7 cm)',()=>tri(fromSides(7,7,4),{sides:[[0,1,'4 cm'],[1,2,'7 cm'],[2,0,'7 cm']]})],
+  ['Name this triangle by its sides. Look at the tick marks.','Equilateral (all three sides have one tick mark)',()=>tri(fromSides(5,5,5),{ticks:[[0,1,1],[1,2,1],[2,0,1]]})],
+  ['A triangle has sides of 9 m, 9 m and 9 m. Name it by its sides.','Equilateral'],
+  ['An isosceles triangle has two sides of 6 cm. All three sides add up to 20 cm. How long is the third side?','8 cm (6 + 6 = 12, and 20 − 12 = 8)']]},
+ {name:'What’s your angle?',q:[
+  ['What do we call the point where the two arms of an angle meet?','The vertex'],
+  ['Is this angle acute, right, obtuse or straight?','Acute (less than 90°)',()=>ang(60)],
+  ['Is this angle acute, right, obtuse or straight?','Obtuse (more than 90°)',()=>ang(110)],
+  ['At 1:00, do the hands of a clock make an acute, right or obtuse angle?','Acute (about 30°)'],
+  ['Which is bigger: an 89° angle or a right angle? By how much?','The right angle, by 1°']]},
+ {name:'Protractor pros',q:[
+  ['Which benchmark angle is exactly halfway between 0° and 90°?','45°'],
+  ['Without a protractor, how many degrees is this angle?','90° (a right angle)',()=>ang(90)],
+  ['Why should you estimate an angle before you measure it?','So you can check you read the correct scale and your answer makes sense'],
+  ['Estimate! Is this angle closer to 90° or to 180°?','Closer to 90° (it is about 120°)',()=>ang(120)],
+  ['An angle’s arm points to 35 on one scale of the protractor. What number does it point to on the other scale?','145 (35 + 145 = 180)']]},
+ {name:'Triangles by angles',q:[
+  ['What do we call a triangle with one angle greater than 90°?','An obtuse triangle'],
+  ['Name this triangle by its angles.','Acute (all angles are less than 90°)',()=>tri(fromAngles(50,70),{angles:[[0,'50°',40],[1,'70°'],[2,'60°']],label:'Triangle with angles 50, 70, 60'})],
+  ['Name this triangle by its angles.','Obtuse (110° is greater than 90°)',()=>tri(fromAngles(40,30),{angles:[[0,'40°',44],[1,'30°',50],[2,'110°',26]],label:'Triangle with angles 40, 30, 110'})],
+  ['A triangle has angles of 90°, 20° and 70°. Name it by its angles.','A right triangle'],
+  ['Ella says every right triangle also has two acute angles. Is she correct? Explain.','Yes. The other two angles can’t be 90° or more, so they must both be acute.']]},
+ {name:'Two names & riddles',q:[
+  ['Riddle: I have two equal sides and one angle bigger than 90°. What are my two names?','Obtuse isosceles'],
+  ['Always, sometimes or never? A scalene triangle is obtuse.','Sometimes'],
+  ['Always, sometimes or never? A triangle has three right angles.','Never'],
+  ['Give this triangle two names: one by its sides and one by its angles.','Obtuse scalene',()=>tri(fromAngles(35,25),{ticks:[[0,1,1],[1,2,2],[2,0,3]],angles:[[2,'120°',26]],label:'Scalene triangle with a 120 degree angle'})],
+  ['Riddle: All my angles are less than 90°, and none of my sides are equal. What are my two names?','Acute scalene']]}
+];
+const F3={cat:'Word problem',q:'A yield sign is shaped like a triangle with three equal sides. Give it two names: one by its sides and one by its angles.',a:'Equilateral and acute (all three angles are 60°)'};
+const ROUNDS=[[R1,F1],[R2,F2],[R3,F3]];
+const cats=()=>ROUNDS[S.round][0];
+
+// ---- state ----
+const $=id=>document.getElementById(id);
+let S;
+const rdd=()=>Math.floor(Math.random()*5)+'-'+(2+Math.floor(Math.random()*3));
+function fresh(){return{teams:[{n:'Team 1',s:0},{n:'Team 2',s:0},{n:'Team 3',s:0}],round:0,done:[[],[],[]],dd:[rdd(),rdd(),rdd()],hist:[]};}
+function fix(v){if(!Array.isArray(v.done[0])){v.done=[v.done||[],[],[]];v.dd=[v.dd||rdd(),rdd(),rdd()];v.round=0;}return v;}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function load(d){
+  if(d&&d.teams){S=fix(d);return}
+  try{const v=JSON.parse(localStorage.getItem(KEY)||'null');if(v&&v.teams){S=fix(v);return}}catch(e){}
+  S=fresh();
+}
+const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+function drawBoard(){
+  let h=cats().map(c=>`<div class="cat" role="columnheader">${esc(c.name)}</div>`).join('');
+  for(let r=0;r<5;r++)for(let c=0;c<5;c++){
+    const id=c+'-'+r,d=S.done[S.round].includes(id);
+    h+=`<button class="tile val${d?' done':''}" data-id="${id}" type="button" ${d?'aria-disabled="true"':''} aria-label="${esc(cats()[c].name)} for ${VALS[r]}${d?', already played':''}">${VALS[r]}</button>`;
+  }
+  $('board').innerHTML=h;
+  document.querySelectorAll('[data-round]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.round===S.round));
+}
+function drawTeams(){
+  $('teams').innerHTML=S.teams.map((t,i)=>`<div class="team"><input id="tn${i}" value="${esc(t.n)}" aria-label="Team name"><div class="val${t.s<0?' neg':''}">${t.s}</div><div class="row"><button type="button" data-adj="${i}" data-v="-100">−100</button><button type="button" data-adj="${i}" data-v="100">+100</button></div></div>`).join('');
+}
+function addScore(i,v){S.teams[i].s+=v;S.hist.push([i,v]);save();drawTeams();}
+
+// ---- modal ----
+let cur=null;
+function openQ(id){
+  const [c,r]=id.split('-').map(Number),[q,a,fig]=cats()[c].q[r];
+  cur={id,val:VALS[r],dd:id===S.dd[S.round],final:false};
+  $('qtag').textContent=`Round ${S.round+1} · ${cats()[c].name} · ${VALS[r]}`;
+  $('qtext').textContent=q;$('atext').textContent=a;
+  $('qfig').innerHTML=fig?fig():'';
+  $('ans').classList.remove('on');$('score').classList.remove('on');
+  $('reveal').style.display='';
+  if(cur.dd){
+    $('ddbox').innerHTML=`<div class="dd">Daily Double!</div><p style="margin:0 0 6px;color:var(--soft)">Only one team plays. They choose how many points to bet.</p>`;
+  } else $('ddbox').innerHTML='';
+  $('ov').classList.add('on');$('reveal').focus();
+}
+function scoreButtons(){
+  if(cur.final){
+    $('shint').textContent='Type each team’s wager, then mark right or wrong.';
+    $('sbtns').innerHTML=S.teams.map((t,i)=>`<div class="tr"><span>${esc(t.n)}</span><input id="w${i}" type="number" min="0" max="${Math.max(t.s,0)}" placeholder="Wager" aria-label="Wager for ${esc(t.n)}"><button class="y" type="button" data-f="${i}" data-sign="1">Right</button><button class="n" type="button" data-f="${i}" data-sign="-1">Wrong</button></div>`).join('');
+  } else if(cur.dd){
+    $('shint').textContent='Enter the wager, then mark the playing team right or wrong.';
+    $('sbtns').innerHTML=`<div class="tr" style="grid-column:1/-1;justify-content:center"><input id="ddw" type="number" min="0" value="${cur.val}" aria-label="Daily Double wager"></div>`+S.teams.map((t,i)=>`<div class="tr"><span>${esc(t.n)}</span><button class="y" type="button" data-d="${i}" data-sign="1">Right</button><button class="n" type="button" data-d="${i}" data-sign="-1">Wrong</button></div>`).join('');
+  } else {
+    $('shint').textContent='Who answered? Tap to add or take away points.';
+    $('sbtns').innerHTML=S.teams.map((t,i)=>`<div class="tr"><span>${esc(t.n)}</span><button class="y" type="button" data-p="${i}" data-sign="1">+${cur.val}</button><button class="n" type="button" data-p="${i}" data-sign="-1">−${cur.val}</button></div>`).join('');
+  }
+}
+function reveal(){
+  $('ans').classList.add('on');$('score').classList.add('on');$('reveal').style.display='none';scoreButtons();
+}
+function closeQ(){
+  if(cur&&!cur.final&&!S.done[S.round].includes(cur.id)){S.done[S.round].push(cur.id);save();drawBoard();}
+  $('ov').classList.remove('on');cur=null;
+}
+function openFinal(){
+  const FINAL=ROUNDS[S.round][1];
+  cur={final:true,val:0};
+  $('qtag').textContent=`Round ${S.round+1} · Final Jeopardy · `+FINAL.cat;
+  $('ddbox').innerHTML='<p style="margin:6px 0;color:var(--soft)">Each team writes down a wager (up to their score) before seeing the question.</p>';
+  $('qtext').textContent=FINAL.q;$('atext').textContent=FINAL.a;$('qfig').innerHTML='';
+  $('ans').classList.remove('on');$('score').classList.remove('on');$('reveal').style.display='';
+  $('ov').classList.add('on');$('reveal').focus();
+}
+
+// ---- events ----
+$('board').addEventListener('click',e=>{const b=e.target.closest('.tile');if(b&&!b.classList.contains('done'))openQ(b.dataset.id);});
+$('reveal').addEventListener('click',reveal);
+$('close').addEventListener('click',closeQ);
+$('sbtns').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;const sign=+b.dataset.sign;
+  if(b.dataset.p!==undefined){addScore(+b.dataset.p,sign*cur.val);b.style.background=sign>0?'#2fd47a88':'#ff5c5c88';}
+  else if(b.dataset.d!==undefined){const w=Math.max(0,parseInt($('ddw').value,10)||0);addScore(+b.dataset.d,sign*w);closeQ();}
+  else if(b.dataset.f!==undefined){const i=+b.dataset.f,w=Math.max(0,parseInt($('w'+i).value,10)||0);addScore(i,sign*w);b.parentElement.querySelectorAll('button').forEach(x=>x.disabled=true);b.style.background=sign>0?'#2fd47a88':'#ff5c5c88';}
+});
+$('teams').addEventListener('click',e=>{const b=e.target.closest('[data-adj]');if(b)addScore(+b.dataset.adj,+b.dataset.v);});
+$('teams').addEventListener('input',e=>{const m=e.target.id.match(/^tn(\d+)$/);if(m){S.teams[+m[1]].n=e.target.value;save();}});
+$('addTeam').addEventListener('click',()=>{if(S.teams.length<6){S.teams.push({n:'Team '+(S.teams.length+1),s:0});save();drawTeams();}});
+$('rmTeam').addEventListener('click',()=>{if(S.teams.length>2){S.teams.pop();S.hist=S.hist.filter(h=>h[0]<S.teams.length);save();drawTeams();}});
+$('undo').addEventListener('click',()=>{const h=S.hist.pop();if(h&&S.teams[h[0]]){S.teams[h[0]].s-=h[1];save();drawTeams();}});
+let armed=false;
+$('reset').addEventListener('click',e=>{
+  if(!armed){armed=true;e.target.textContent='Click again to reset all';setTimeout(()=>{armed=false;e.target.textContent='New game'},3000);return;}
+  const names=S.teams.map(t=>t.n);S=fresh();S.teams=names.map(n=>({n,s:0}));armed=false;e.target.textContent='New game';save();drawBoard();drawTeams();
+});
+$('finalBtn').addEventListener('click',openFinal);
+$('rounds').addEventListener('click',e=>{const b=e.target.closest('[data-round]');if(b){S.round=+b.dataset.round;save();drawBoard();}});
+document.addEventListener('keydown',e=>{
+  if(!$('ov').classList.contains('on'))return;
+  if(e.key==='Escape')closeQ();
+  else if(e.key===' '&&$('reveal').style.display!=='none'&&document.activeElement.tagName!=='INPUT'){e.preventDefault();reveal();}
+});
+
+function start(d){load(d);drawBoard();drawTeams();}
+window.claude?.hot?.snapshot?.(()=>S);
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>
